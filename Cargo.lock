@@ -3,5 +3,5 @@
 version = 4
 
 [[package]]
-name = "AoC2026"
+name = "aoc2026"
 version = "0.1.0"

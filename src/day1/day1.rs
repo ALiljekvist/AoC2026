@@ -1,4 +1,4 @@
-use AoC2026::input::read_lines;
+use aoc2026::input::read_lines;
 use std::{cmp::Reverse, collections::HashMap};
 
 fn run_day1() {
