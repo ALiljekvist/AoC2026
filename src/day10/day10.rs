@@ -61,52 +61,71 @@ fn find_shelter(robot: &(i32, i32), map: &HashMap<(i32, i32), i32>) -> (i32, (i3
     return (-1, (0, 0))
 }
 
+fn get_insert_index(cost: i32, queue: &Vec<(i32, i32, Vec<(i32, i32)>)>) -> usize {
+    for i in 0..queue.len() {
+        if cost > queue[i].0 {
+            return i
+        }
+    }
+    return queue.len()
+}
+
+fn bfs(start: &(i32,i32), map: &HashMap<(i32, i32), i32>, dists: &mut HashMap<(i32, i32), i32>) {
+    let mut queue: Vec<(usize, (i32, i32))> = Vec::new();
+    queue.push((0, *start));
+    while !queue.is_empty() {
+        let (steps, pos) = queue.pop().unwrap();
+        if dists.contains_key(&pos) {
+            continue;
+        }
+        dists.insert(pos, steps as i32);
+        for (dr, dc) in [(1,0), (-1,0), (0,1), (0,-1)].into_iter() {
+            let new_pos = (pos.0+dr, pos.1+dc);
+            if dists.contains_key(&new_pos) || map.contains_key(&new_pos) && map.get(&new_pos).unwrap() == &1 {
+                continue;
+            }
+            queue.insert(0, (steps+1, new_pos))
+        }
+    }
+}
+
 fn steer_all_robots(map: &HashMap<(i32, i32), i32>) -> i32 {
     let robot_start: Vec<(i32, i32)> = map.iter().filter(|s| *s.1 == 2).map(|s| *s.0).collect();
     let shelters: Vec<(i32, i32)> = robot_start.iter().map(|robot| {
         let (_, p) = find_shelter(robot, map);
         p
     }).collect();
-    let mut queue: Vec<(i32, Vec<(i32, i32)>)> = Vec::new();
+    let mut dists: HashMap<(i32, i32), i32> = HashMap::new();
+    for shelter in shelters.iter() {
+        bfs(shelter, map, &mut dists);
+    }
+    let mut queue: Vec<(i32, i32, Vec<(i32, i32)>)> = Vec::new();
     let mut visited: HashSet<Vec<(i32, i32)>> = HashSet::new();
-    let mut min_dist: i32 = robot_start.iter().enumerate().map(|(i, r)| {
-        let s = shelters[i];
-        (r.0-s.0).abs() + (r.1-s.1).abs()
-    } ).sum();
-    queue.push((0, robot_start.clone()));
+    queue.push((0, 0, robot_start.clone()));
     while !queue.is_empty() {
-        let (steps, robots) = queue.pop().unwrap();
+        let (_, steps, robots) = queue.pop().unwrap();
         if robots.iter().all(|r| shelters.contains(r)) {
-            println!("Steps for {} robots: {}", robot_start.len(), steps);
             return steps
         }
         if visited.contains(&robots) {
             continue;
         }
-        let dist = robots.iter().enumerate().map(|(i, r)| {
-        let s = shelters[i];
-        (r.0-s.0).abs() + (r.1-s.1).abs()
-    } ).sum();
-        if robots.len() > 3 && dist > min_dist + 30 - robots.len() as i32 / 2 {
-            continue;
-        }
         visited.insert(robots.clone());
-        if dist < min_dist {
-            min_dist = dist;
-        }
-        for (dr, dc) in [(1,0), (-1,0), (0,1), (0,-1)].iter() {
-            let mut new_robots: Vec<(i32, i32)> = Vec::new();
-            for robot in robots.iter() {
+
+        for (dr, dc) in [(1,0), (-1,0), (0,1), (0,-1)].into_iter() {
+            let mut new_robots: Vec<(i32, i32)> = robots.clone();
+            for (i, robot) in robots.iter().enumerate() {
                 let new_pos = (robot.0+dr, robot.1+dc);
                 match map.get(&new_pos) {
-                    Some(v) => {if *v == 1 {new_robots.push(robot.to_owned())} else {new_robots.push(new_pos)}}
-                    None => {new_robots.push(new_pos)}
+                    Some(v) => {if *v != 1 {new_robots[i] = new_pos} else {new_robots[i] = *robot}}
+                    None => {new_robots[i] = new_pos}
                 }
             }
             if visited.contains(&new_robots) {
                 continue
             }
-            queue.insert(0, (steps+1, new_robots));
+            let cost = steps + 1 + new_robots.iter().map(|p| dists.get(p).unwrap()).max().unwrap();
+            queue.insert(get_insert_index(cost, &queue), (cost, steps+1, new_robots));
         }
     }
     return -1
