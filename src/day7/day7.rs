@@ -43,85 +43,85 @@ fn make_equations(instructions: &Vec<String>) -> (HashMap<String, usize>, Vec<Ve
         }
     }
     // Create the system of equations
-    let mut A = vec![vec![0.0; order.len()*2]; instructions.len()*2];
+    let mut a = vec![vec![0.0; order.len()*2]; instructions.len()*2];
     let mut b = vec![0.0; instructions.len()*2];
     for (i, instruction) in instructions.iter().enumerate() {
         if instruction.contains("between") {
             let things: Vec<&str> = instruction.split(" ").filter(|s| s.chars().all(|c| c.is_uppercase())).collect();
             let c1 = order.get(things[0]).unwrap();
-            A[2*i][2*c1] = 2.0;
-            A[2*i+1][2*c1+1] = 2.0;
+            a[2*i][2*c1] = 2.0;
+            a[2*i+1][2*c1+1] = 2.0;
             let c2 = order.get(things[1]).unwrap();
-            A[2*i][2*c2] = -1.0;
-            A[2*i+1][2*c2+1] = -1.0;
+            a[2*i][2*c2] = -1.0;
+            a[2*i+1][2*c2+1] = -1.0;
             let c3 = order.get(things[2]).unwrap();
-            A[2*i][2*c3] = -1.0;
-            A[2*i+1][2*c3+1] = -1.0;
+            a[2*i][2*c3] = -1.0;
+            a[2*i+1][2*c3+1] = -1.0;
         } else if instruction.contains("from") {
             let vars: Vec<&str> = instruction.split(" ").collect();
             let val: Vec<i32> = vars[2].split(",").map(|x| x.parse().unwrap()).collect();
             b[2*i] = val[0] as f32;
             b[2*i+1] = val[1] as f32;
             let c1 = order.get(vars[0]).unwrap();
-            A[2*i][2*c1] = 1.0;
-            A[2*i+1][2*c1+1] = 1.0;
+            a[2*i][2*c1] = 1.0;
+            a[2*i+1][2*c1+1] = 1.0;
             let c2 = order.get(vars[4]).unwrap();
-            A[2*i][2*c2] = -1.0;
-            A[2*i+1][2*c2+1] = -1.0;
+            a[2*i][2*c2] = -1.0;
+            a[2*i+1][2*c2+1] = -1.0;
         } else {
             let vars: Vec<&str> = instruction.split(" is at ").collect();
             let val: Vec<i32> = vars[1].split(",").map(|x| x.parse().unwrap()).collect();
             b[2*i] = val[0] as f32;
             b[2*i+1] = val[1] as f32;
             let c1 = order.get(vars[0]).unwrap();
-            A[2*i][2*c1] = 1.0;
-            A[2*i+1][2*c1+1] = 1.0;
+            a[2*i][2*c1] = 1.0;
+            a[2*i+1][2*c1+1] = 1.0;
         }
     }
-    return (order, A, b)
+    return (order, a, b)
 }
 
-fn swap(A: &mut Vec<Vec<f32>>, b: &mut Vec<f32>, i: usize, j: usize) {
-    for c in 0..A[j].len() {
-        let val = A[i][c];
-        A[i][c] = A[j][c];
-        A[j][c] = val;
+fn swap(a: &mut Vec<Vec<f32>>, b: &mut Vec<f32>, i: usize, j: usize) {
+    for c in 0..a[j].len() {
+        let val = a[i][c];
+        a[i][c] = a[j][c];
+        a[j][c] = val;
     }
     let b_i = b[i];
     b[i] = b[j];
     b[j] = b_i
 }
 
-fn normalize(A: &mut Vec<Vec<f32>>, b: &mut Vec<f32>, i: usize, ci: usize) {
-    let div = A[i][ci];
-    for c in 0..A[i].len() {
-        A[i][c] = A[i][c] / div;
+fn normalize(a: &mut Vec<Vec<f32>>, b: &mut Vec<f32>, i: usize, ci: usize) {
+    let div = a[i][ci];
+    for c in 0..a[i].len() {
+        a[i][c] = a[i][c] / div;
     }
     b[i] = b[i] / div;
 }
 
-fn reduce(A: &mut Vec<Vec<f32>>, b: &mut Vec<f32>, i: usize, ci: usize, j: usize) {
-    let mult = A[j][ci];
-    for c in 0..A[j].len() {
-        A[j][c] = A[j][c] - A[i][c] * mult;
+fn reduce(a: &mut Vec<Vec<f32>>, b: &mut Vec<f32>, i: usize, ci: usize, j: usize) {
+    let mult = a[j][ci];
+    for c in 0..a[j].len() {
+        a[j][c] = a[j][c] - a[i][c] * mult;
     }
     b[j] = b[j] - b[i] * mult;
 }
 
-fn solve(A: &mut Vec<Vec<f32>>, b: &mut Vec<f32>) {
+fn solve(a: &mut Vec<Vec<f32>>, b: &mut Vec<f32>) {
     let mut ci = 0;
-    for i in 0..A.len() {
-        if ci >= A[0].len() {
-            println!("Ran out of columns on row {}: last {} rows should be all zeros", i, A.len()-i);
+    for i in 0..a.len() {
+        if ci >= a[0].len() {
+            println!("Ran out of columns on row {}: last {} rows should be all zeros", i, a.len()-i);
             break
         }
         // If diagonal does not have a value, try to find a row that does
-        while A[i][ci] == 0.0 {
-            if A[i][ci] == 0.0 {
+        while a[i][ci] == 0.0 {
+            if a[i][ci] == 0.0 {
                 let mut swapped = false;
-                for j in i+1..A.len() {
-                    if A[j][ci] != 0.0 {
-                        swap(A, b, i, j);
+                for j in i+1..a.len() {
+                    if a[j][ci] != 0.0 {
+                        swap(a, b, i, j);
                         swapped = true;
                         break
                     }
@@ -130,44 +130,47 @@ fn solve(A: &mut Vec<Vec<f32>>, b: &mut Vec<f32>) {
                     // If we did not succeed in finding a non-zero element in this column.
                     // Look in the next column
                     ci += 1;
-                    if ci >= A[0].len() {
-                        println!("Ran out of columns on row {}: last {} rows should be all zeros", i, A.len()-i);
+                    if ci >= a[0].len() {
+                        println!("Ran out of columns on row {}: last {} rows should be all zeros", i, a.len()-i);
                         break
                     }
                 }
             }
         }
-        if ci >= A[0].len() {
+        if ci >= a[0].len() {
             break
         }
-        if A[i][ci] != 1.0 {
-            normalize(A, b, i, ci);
+        if a[i][ci] != 1.0 {
+            normalize(a, b, i, ci);
         }
-        for j in i+1..A.len() {
-            if A[j][ci] == 0.0 {
+        for j in i+1..a.len() {
+            if a[j][ci] == 0.0 {
                 continue
             }
-            reduce(A, b, i, ci, j);
+            reduce(a, b, i, ci, j);
         }
         ci += 1;
     }
     // Matrix should now be in reduced echelon form
     // Try to remove extra parameters going up instead
     // to make the matrix as diagonal as possible.
-    for di in 0..A.len() {
-        let i = A.len()-1-di;
-        let mut ci = A[i].len() - 1;
-        while ci >= 0 && A[i][ci] == 0.0 {
+    for di in 0..a.len() {
+        let i = a.len()-1-di;
+        let mut ci = a[i].len() - 1;
+        while a[i][ci] == 0.0 {
+            if ci == 0 {
+                break
+            }
             ci -= 1;
         }
-        if ci == A[i].len() {
+        if ci == a[i].len() {
             continue;
         }
-        for dj in di+1..A.len() {
-            let j = A.len()-1-dj;
-            if A[j][ci] != 0.0 {
+        for dj in di+1..a.len() {
+            let j = a.len()-1-dj;
+            if a[j][ci] != 0.0 {
                 // println!("Reducing upwards");
-                reduce(A, b, i, ci, j);
+                reduce(a, b, i, ci, j);
             }
         }
     }
@@ -180,11 +183,11 @@ fn main() {
     let location =  find_location("SHOVEL", &instructions, &mut memory);
     println!("Day 7, part 1: {},{}", location.0, location.1);
 
-    let (order, mut A, mut b) = make_equations(&instructions);
-    solve(&mut A, &mut b);
+    let (order, mut a, mut b) = make_equations(&instructions);
+    solve(&mut a, &mut b);
     
     if let Some(x_ind) = order.get("X") {
-        for (i, row) in A.iter().enumerate() {
+        for (i, row) in a.iter().enumerate() {
             if row[2*x_ind] != 0.0 {
                 // Assume the equation did not depend on free variables.
                 println!("Day 7, part 2: {},{}", b[i].round() as i32, b[i+1].round() as i32);
